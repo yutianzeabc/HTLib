@@ -49,7 +49,7 @@ public class RegistryEntriesResponsePacket {
 
     public static void onMessage(RegistryEntriesResponsePacket message, Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
-            () -> () -> RegistryEntriesCache.update(message.registryName, message.entries)));
+            () -> () -> RegistryEntriesCache.acceptResponse(message.registryName, message.entries)));
         ctx.get().setPacketHandled(true);
     }
 }

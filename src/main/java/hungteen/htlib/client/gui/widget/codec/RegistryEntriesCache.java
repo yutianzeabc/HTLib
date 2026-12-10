@@ -4,6 +4,8 @@ import hungteen.htlib.common.network.NetworkHandler;
 import hungteen.htlib.common.network.RequestRegistryEntriesPacket;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -19,7 +21,16 @@ import java.util.function.Consumer;
  */
 public final class RegistryEntriesCache {
 
-    private static final Map<String, List<String>> ENTRIES = new ConcurrentHashMap<>();
+    static final int MAX_CACHED_REGISTRIES = 256;
+
+    private static final Map<String, List<String>> ENTRIES = Collections.synchronizedMap(
+        new LinkedHashMap<>(16, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, List<String>> eldest) {
+                return size() > MAX_CACHED_REGISTRIES;
+            }
+        }
+    );
     private static final Map<String, List<Consumer<List<String>>>> LISTENERS = new ConcurrentHashMap<>();
     private static final Set<String> REQUESTED = ConcurrentHashMap.newKeySet();
 
@@ -40,6 +51,10 @@ public final class RegistryEntriesCache {
 
     /** 获取条目：有缓存立即回调；否则请求服务端并挂监听（结果到达后回调）。 */
     public static void acquire(String registryName, Consumer<List<String>> onEntries) {
+        acquire(registryName, onEntries, name -> NetworkHandler.sendToServer(new RequestRegistryEntriesPacket(name)));
+    }
+
+    static void acquire(String registryName, Consumer<List<String>> onEntries, Consumer<String> requestSender) {
         List<String> cached = ENTRIES.get(registryName);
         if (cached != null) {
             onEntries.accept(cached);
@@ -47,7 +62,7 @@ public final class RegistryEntriesCache {
         }
         LISTENERS.computeIfAbsent(registryName, k -> new ArrayList<>()).add(onEntries);
         if (REQUESTED.add(registryName)) {
-            NetworkHandler.sendToServer(new RequestRegistryEntriesPacket(registryName));
+            requestSender.accept(registryName);
         }
     }
 
@@ -59,13 +74,27 @@ public final class RegistryEntriesCache {
         }
     }
 
+    /** 仅接受主动请求过的网络响应，忽略服务端未请求推送的数据。 */
+    public static boolean acceptResponse(String registryName, List<String> entries) {
+        if (registryName == null || !REQUESTED.contains(registryName)) {
+            return false;
+        }
+        update(registryName, entries);
+        return true;
+    }
+
     /** 响应包回调：写缓存并通知全部监听者。 */
     public static void update(String registryName, List<String> entries) {
-        ENTRIES.put(registryName, entries);
+        if (registryName == null) {
+            return;
+        }
+        REQUESTED.remove(registryName);
+        List<String> snapshot = entries == null ? List.of() : List.copyOf(entries);
+        ENTRIES.put(registryName, snapshot);
         List<Consumer<List<String>>> listeners = LISTENERS.remove(registryName);
         if (listeners != null) {
             for (Consumer<List<String>> listener : listeners) {
-                listener.accept(entries);
+                listener.accept(snapshot);
             }
         }
     }

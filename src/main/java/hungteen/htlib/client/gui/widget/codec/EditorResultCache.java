@@ -37,6 +37,11 @@ public final class EditorResultCache {
         LISTENERS.remove(action);
     }
 
+    /** 清空所有待响应回调（登出时调用）。 */
+    public static void clear() {
+        LISTENERS.clear();
+    }
+
     /** 响应包回调：通知对应动作的等待者（结果一次性）。 */
     public static void complete(String action, UUID requestId, boolean success, String message) {
         Pending pending = LISTENERS.get(action);

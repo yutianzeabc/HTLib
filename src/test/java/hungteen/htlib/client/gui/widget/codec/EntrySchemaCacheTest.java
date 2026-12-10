@@ -42,4 +42,23 @@ class EntrySchemaCacheTest {
         EntrySchemaCache.acquire("demo:type", replies::add, requests::add);
         assertEquals(List.of("demo:type"), requests);
     }
+
+    @Test
+    void unsolicitedResponseIsIgnoredAndCacheIsBounded() {
+        assertFalse(EntrySchemaCache.acceptResponse("demo:unsolicited", "{\"type\":\"STRING\"}"));
+        assertNull(EntrySchemaCache.schema("demo:unsolicited"));
+
+        List<String> requests = new ArrayList<>();
+        List<String> replies = new ArrayList<>();
+        EntrySchemaCache.acquire("demo:requested", replies::add, requests::add);
+        assertTrue(EntrySchemaCache.acceptResponse("demo:requested", "{\"type\":\"BOOL\"}"));
+        assertEquals(List.of("{\"type\":\"BOOL\"}"), replies);
+        assertEquals("{\"type\":\"BOOL\"}", EntrySchemaCache.schema("demo:requested"));
+
+        for (int i = 0; i < EntrySchemaCache.MAX_CACHED_SCHEMAS + 20; i++) {
+            EntrySchemaCache.update("demo:item_" + i, "{\"type\":\"INT\"}");
+        }
+        assertNull(EntrySchemaCache.schema("demo:requested"));
+        assertNotNull(EntrySchemaCache.schema("demo:item_" + (EntrySchemaCache.MAX_CACHED_SCHEMAS + 19)));
+    }
 }
