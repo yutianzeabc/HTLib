@@ -30,9 +30,12 @@ public class RegistryEntriesResponsePacket {
     public RegistryEntriesResponsePacket(FriendlyByteBuf buffer) {
         this.registryName = buffer.readUtf(EditorPacketLimits.MAX_ID_LENGTH);
         int size = buffer.readVarInt();
-        this.entries = new ArrayList<>(size);
+        if (size < 0 || size > EditorPacketLimits.MAX_REGISTRY_ENTRIES) {
+            throw new IllegalArgumentException("Registry entry count exceeds limit: " + size);
+        }
+        this.entries = new ArrayList<>(Math.min(size, EditorPacketLimits.INITIAL_COLLECTION_CAPACITY));
         for (int i = 0; i < size; i++) {
-            this.entries.add(buffer.readUtf());
+            this.entries.add(buffer.readUtf(EditorPacketLimits.MAX_ID_LENGTH));
         }
     }
 
@@ -46,7 +49,7 @@ public class RegistryEntriesResponsePacket {
 
     public static void onMessage(RegistryEntriesResponsePacket message, Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
-            () -> () -> RegistryEntriesCache.update(message.registryName, message.entries)));
+            () -> () -> RegistryEntriesCache.acceptResponse(message.registryName, message.entries)));
         ctx.get().setPacketHandled(true);
     }
 }

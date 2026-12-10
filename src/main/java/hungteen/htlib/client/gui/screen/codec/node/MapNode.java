@@ -31,6 +31,11 @@ public final class MapNode extends EditorFormNode {
 
     @Override
     protected void init() {
+        init(new BuildBudget(MAX_FORM_NODES), buildDepth() + 1);
+    }
+
+    @Override
+    void init(BuildBudget budget, int depth) {
         JsonObject k = keySchema();
         JsonObject v = valueSchema();
         if (k == null || v == null) {
@@ -38,8 +43,8 @@ public final class MapNode extends EditorFormNode {
         }
         if (value.isJsonObject()) {
             for (var entry : value.getAsJsonObject().entrySet()) {
-                mapKeys.add(EditorFormNode.create(k, "", new JsonPrimitive(entry.getKey())));
-                mapValues.add(EditorFormNode.create(v, "", entry.getValue()));
+                mapKeys.add(EditorFormNode.create(k, "", new JsonPrimitive(entry.getKey()), budget, depth));
+                mapValues.add(EditorFormNode.create(v, "", entry.getValue(), budget, depth));
             }
         }
     }
@@ -89,8 +94,10 @@ public final class MapNode extends EditorFormNode {
     }
 
     public void addEntry() {
-        mapKeys.add(EditorFormNode.create(keySchema(), "", new JsonPrimitive("")));
-        mapValues.add(EditorFormNode.create(valueSchema(), "", JsonNull.INSTANCE));
+        BuildBudget budget = new BuildBudget(MAX_FORM_NODES);
+        int childDepth = buildDepth() + 1;
+        mapKeys.add(EditorFormNode.create(keySchema(), "", new JsonPrimitive(""), budget, childDepth));
+        mapValues.add(EditorFormNode.create(valueSchema(), "", JsonNull.INSTANCE, budget, childDepth));
     }
 
     public void removeLastEntry() {
@@ -115,14 +122,19 @@ public final class MapNode extends EditorFormNode {
 
     @Override
     public void load(JsonElement json) {
+        load(json, new BuildBudget(MAX_FORM_NODES), buildDepth() + 1);
+    }
+
+    @Override
+    void load(JsonElement json, BuildBudget budget, int depth) {
         mapKeys.clear();
         mapValues.clear();
         JsonObject k = keySchema();
         JsonObject v = valueSchema();
         if (k != null && v != null && json != null && json.isJsonObject()) {
             for (var entry : json.getAsJsonObject().entrySet()) {
-                mapKeys.add(EditorFormNode.create(k, "", new JsonPrimitive(entry.getKey())));
-                mapValues.add(EditorFormNode.create(v, "", entry.getValue()));
+                mapKeys.add(EditorFormNode.create(k, "", new JsonPrimitive(entry.getKey()), budget, depth));
+                mapValues.add(EditorFormNode.create(v, "", entry.getValue(), budget, depth));
             }
         }
     }

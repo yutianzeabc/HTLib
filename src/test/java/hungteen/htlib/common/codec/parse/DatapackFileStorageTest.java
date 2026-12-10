@@ -45,7 +45,7 @@ class DatapackFileStorageTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"../outside", "a/../../outside", "/absolute", "a//b", "a/./b", "a/", "..", ".", "C:/outside", "a\\b", ""})
+    @ValueSource(strings = {"../outside", "a/../../outside", "/absolute", "a//b", "a/./b", "a/", "..", ".", "C:/outside", "a\\b", "", "foo./bar", "bar.", "nul", "con.entry", "com1/sub"})
     void rejectsUnsafeResourcePathsBeforeWriting(String resourcePath) {
         Path root = temporary.resolve("datapacks");
         assertThrows(IllegalArgumentException.class,
@@ -72,7 +72,7 @@ class DatapackFileStorageTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"../escape", "a/b", "a\\b", "C:drive", "..", ".", "", " ", " demo", "demo ", "demo.", "a*b", "a\nb"})
+    @ValueSource(strings = {"../escape", "a/b", "a\\b", "C:drive", "..", ".", "", " ", " demo", "demo ", "demo.", "a*b", "a\nb", "CON", "nul", "COM1", "LPT9.pack"})
     void rejectsUnsafePackNamesBeforeWriting(String packName) {
         Path root = temporary.resolve("datapacks");
         assertThrows(IllegalArgumentException.class,

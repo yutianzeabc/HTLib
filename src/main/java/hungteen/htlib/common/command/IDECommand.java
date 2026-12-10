@@ -6,6 +6,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.serialization.Codec;
+import hungteen.htlib.HTLib;
 import hungteen.htlib.common.codec.parse.*;
 import hungteen.htlib.common.codec.parse.schema.DataSchema;
 import hungteen.htlib.common.network.NetworkHandler;
@@ -189,11 +190,26 @@ public class IDECommand {
             Path dir = source.getServer().getServerDirectory().toPath().resolve("schema_output");
             Path file = SchemaFileExporter.write(dir, registryName.getNamespace(), registryName.getPath(),
                 SchemaPrinter.toJson(schema).toString());
-            source.sendSuccess(() -> Component.literal("完整 JSON 已写入 " + file), true);
+            HTLib.getLogger().info("Exported schema JSON for {} to {}", registryName, file);
+            String shownPath = displaySchemaOutputPath(dir, file, registryName);
+            source.sendSuccess(() -> Component.literal("完整 JSON 已写入 " + shownPath), true);
             return true;
-        } catch (IOException | IllegalArgumentException e) {
+        } catch (IllegalArgumentException e) {
+            HTLib.getLogger().warn("Invalid schema JSON export target for {}", registryName, e);
             source.sendFailure(Component.literal("写入 schema JSON 失败: " + e.getMessage()));
             return false;
+        } catch (IOException e) {
+            HTLib.getLogger().warn("Failed to export schema JSON for {}", registryName, e);
+            source.sendFailure(Component.literal("写入 schema JSON 失败，请查看服务端日志"));
+            return false;
+        }
+    }
+
+    private static String displaySchemaOutputPath(Path dir, Path file, ResourceLocation registryName) {
+        try {
+            return "schema_output/" + dir.toRealPath().relativize(file).toString().replace('\\', '/');
+        } catch (IOException | IllegalArgumentException ex) {
+            return "schema_output/" + registryName.getNamespace() + "_" + registryName.getPath() + ".json";
         }
     }
 

@@ -26,6 +26,11 @@ public final class RecordNode extends EditorFormNode {
 
     @Override
     protected void init() {
+        init(new BuildBudget(MAX_FORM_NODES), buildDepth() + 1);
+    }
+
+    @Override
+    void init(BuildBudget budget, int depth) {
         if (!schema.has(SchemaKeys.FIELDS)) {
             return;
         }
@@ -48,7 +53,7 @@ public final class RecordNode extends EditorFormNode {
                     fieldSchema.add(SchemaKeys.DEFAULT, field.get(SchemaKeys.DEFAULT));
                 }
             }
-            recordChildren.add(EditorFormNode.create(fieldSchema, name, fieldValue(name)));
+            recordChildren.add(EditorFormNode.create(fieldSchema, name, fieldValue(name), budget, depth));
         }
     }
 
@@ -93,12 +98,17 @@ public final class RecordNode extends EditorFormNode {
 
     @Override
     public void load(JsonElement json) {
+        load(json, new BuildBudget(MAX_FORM_NODES), buildDepth() + 1);
+    }
+
+    @Override
+    void load(JsonElement json, BuildBudget budget, int depth) {
         this.value = json == null || json.isJsonNull() ? defaultFor(schema) : json;
         if (this.value == null) {
             this.value = new JsonObject();
         }
         for (EditorFormNode child : recordChildren) {
-            child.load(fieldValue(child.label()));
+            child.load(fieldValue(child.label()), budget, depth + 1);
         }
     }
 }

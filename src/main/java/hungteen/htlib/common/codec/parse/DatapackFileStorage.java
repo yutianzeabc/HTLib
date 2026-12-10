@@ -7,9 +7,13 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.util.regex.Pattern;
 
 /** 将编辑结果写入存档的数据包目录，不接受客户端指定的文件路径。 */
 final class DatapackFileStorage {
+
+    private static final Pattern WINDOWS_RESERVED_NAME =
+        Pattern.compile("^(?i)(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$");
 
     private static final String PACK_METADATA = """
         {
@@ -100,7 +104,8 @@ final class DatapackFileStorage {
 
     private static void requireNamespace(String namespace) {
         if (namespace == null || !namespace.matches("[a-z0-9_.-]+")
-            || namespace.equals(".") || namespace.equals("..")) {
+            || namespace.equals(".") || namespace.equals("..")
+            || namespace.endsWith(".") || isWindowsReservedName(namespace)) {
             throw new IllegalArgumentException("Invalid resource namespace");
         }
     }
@@ -108,7 +113,8 @@ final class DatapackFileStorage {
     /** A pack name is a single directory, independent of the resource namespace. */
     private static void requirePackName(String name) {
         if (name == null || name.isBlank() || !name.equals(name.strip()) || name.endsWith(".")
-            || name.equals(".") || name.equals("..") || !name.matches("[^/\\\\:*?\"<>|\\p{Cntrl}]+")) {
+            || name.equals(".") || name.equals("..") || isWindowsReservedName(name)
+            || !name.matches("[^/\\\\:*?\"<>|\\p{Cntrl}]+")) {
             throw new IllegalArgumentException("Invalid datapack name: use one directory name without path separators");
         }
     }
@@ -118,9 +124,19 @@ final class DatapackFileStorage {
             throw new IllegalArgumentException("Invalid resource path");
         }
         for (String part : path.split("/", -1)) {
-            if (part.isEmpty() || part.equals(".") || part.equals("..")) {
+            if (part.isEmpty() || part.equals(".") || part.equals("..")
+                || part.endsWith(".") || isWindowsReservedName(part)) {
                 throw new IllegalArgumentException("Resource paths must not contain empty, '.' or '..' segments");
             }
         }
+    }
+
+    static boolean isWindowsReservedName(String segment) {
+        if (segment == null || segment.isEmpty()) {
+            return false;
+        }
+        int dot = segment.indexOf('.');
+        String base = dot >= 0 ? segment.substring(0, dot) : segment;
+        return WINDOWS_RESERVED_NAME.matcher(base).matches();
     }
 }

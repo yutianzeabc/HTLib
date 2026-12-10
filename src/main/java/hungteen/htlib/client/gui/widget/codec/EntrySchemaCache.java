@@ -4,6 +4,8 @@ import hungteen.htlib.common.network.NetworkHandler;
 import hungteen.htlib.common.network.RequestEntrySchemaPacket;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -19,7 +21,16 @@ import java.util.function.Consumer;
  */
 public final class EntrySchemaCache {
 
-    private static final Map<String, String> SCHEMAS = new ConcurrentHashMap<>();
+    static final int MAX_CACHED_SCHEMAS = 256;
+
+    private static final Map<String, String> SCHEMAS = Collections.synchronizedMap(
+        new LinkedHashMap<>(16, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+                return size() > MAX_CACHED_SCHEMAS;
+            }
+        }
+    );
     private static final Map<String, List<Consumer<String>>> LISTENERS = new ConcurrentHashMap<>();
     private static final Set<String> REQUESTED = ConcurrentHashMap.newKeySet();
 
@@ -62,8 +73,20 @@ public final class EntrySchemaCache {
         }
     }
 
+    /** 仅接受主动请求过的网络响应，忽略服务端未请求推送的数据。 */
+    public static boolean acceptResponse(String registryName, String schemaJson) {
+        if (registryName == null || !REQUESTED.contains(registryName)) {
+            return false;
+        }
+        update(registryName, schemaJson);
+        return true;
+    }
+
     /** 响应包回调：写缓存并通知全部监听者。 */
     public static void update(String registryName, String schemaJson) {
+        if (registryName == null) {
+            return;
+        }
         REQUESTED.remove(registryName);
         if (schemaJson == null || schemaJson.isEmpty()) {
             SCHEMAS.remove(registryName);

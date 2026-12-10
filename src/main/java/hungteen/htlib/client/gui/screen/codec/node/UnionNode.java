@@ -39,6 +39,11 @@ public final class UnionNode extends EditorFormNode {
 
     @Override
     protected void init() {
+        init(new BuildBudget(MAX_FORM_NODES), buildDepth() + 1);
+    }
+
+    @Override
+    void init(BuildBudget budget, int depth) {
         if (!schema.has(SchemaKeys.VARIANTS)) {
             return;
         }
@@ -52,7 +57,7 @@ public final class UnionNode extends EditorFormNode {
         unionNames = List.copyOf(names);
         if (!variantSchemas.isEmpty()) {
             unionIndex = matchUnionVariant(value);
-            selectedVariant().load(value);
+            selectedVariant(budget, depth).load(value, budget, depth + 1);
         }
     }
 
@@ -85,11 +90,15 @@ public final class UnionNode extends EditorFormNode {
     }
 
     public EditorFormNode selectedVariant() {
+        return selectedVariant(new BuildBudget(MAX_FORM_NODES), buildDepth() + 1);
+    }
+
+    private EditorFormNode selectedVariant(BuildBudget budget, int depth) {
         if (variantSchemas.isEmpty()) {
             return null;
         }
         return unionVariants.computeIfAbsent(unionIndex,
-            index -> EditorFormNode.create(variantSchemas.get(index).getAsJsonObject(), "", JsonNull.INSTANCE));
+            index -> EditorFormNode.create(variantSchemas.get(index).getAsJsonObject(), "", JsonNull.INSTANCE, budget, depth));
     }
 
     /** 切换到指定变体，保留之前编辑的分支草稿。 */
@@ -128,10 +137,15 @@ public final class UnionNode extends EditorFormNode {
 
     @Override
     public void load(JsonElement json) {
+        load(json, new BuildBudget(MAX_FORM_NODES), buildDepth() + 1);
+    }
+
+    @Override
+    void load(JsonElement json, BuildBudget budget, int depth) {
         this.value = json == null ? JsonNull.INSTANCE : json;
         if (!variantSchemas.isEmpty()) {
             unionIndex = matchUnionVariant(value);
-            selectedVariant().load(value);
+            selectedVariant(budget, depth).load(value, budget, depth + 1);
         }
     }
 

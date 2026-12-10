@@ -112,7 +112,7 @@ public final class CodecEditorManager {
             return DataResult.error(() -> EditorPacketLimits.resultMessage(ex.getMessage()));
         } catch (IOException | RuntimeException ex) {
             HTLib.getLogger().warn("Could not save datapack {} resource {}", packName, resourceId, ex);
-            return DataResult.error(() -> "写入文件失败：" + EditorPacketLimits.resultMessage(ex.getMessage()));
+            return DataResult.error(() -> "写入文件失败，请查看服务端日志");
         }
     }
 
@@ -121,7 +121,7 @@ public final class CodecEditorManager {
             return "datapacks/" + server.getWorldPath(LevelResource.DATAPACK_DIR).toRealPath()
                 .relativize(file).toString().replace('\\', '/');
         } catch (IOException ex) {
-            return file.toString();
+            return file.getFileName() != null ? "datapacks/" + file.getFileName() : "datapacks";
         }
     }
 }

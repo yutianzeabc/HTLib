@@ -26,6 +26,24 @@ import java.util.List;
  **/
 public abstract class EditorFormNode {
 
+    static final int MAX_FORM_NODES = 4096;
+    static final int MAX_FORM_DEPTH = 64;
+
+    static final class BuildBudget {
+        private int remaining;
+
+        BuildBudget(int limit) {
+            this.remaining = limit;
+        }
+
+        void consume() {
+            if (remaining <= 0) {
+                throw new IllegalArgumentException("Schema form exceeds maximum node limit (" + MAX_FORM_NODES + ")");
+            }
+            remaining--;
+        }
+    }
+
     protected final JsonObject schema;
     protected final String label;
     protected JsonElement value;
@@ -34,6 +52,7 @@ public abstract class EditorFormNode {
     /** 是否必填（schema 声明；显示时字段名后带红色星号）。 */
     protected boolean required = false;
 
+    private int buildDepth;
     private EditorWidget widget;
 
     protected EditorFormNode(JsonObject schema, String label, JsonElement value) {
@@ -52,6 +71,14 @@ public abstract class EditorFormNode {
 
     /** 工厂：按 schema 类型创建对应节点子类（构造完成后调用 init 填充子结构）。 */
     public static EditorFormNode create(JsonObject schema, String label, JsonElement value) {
+        return create(schema, label, value, new BuildBudget(MAX_FORM_NODES), 0);
+    }
+
+    static EditorFormNode create(JsonObject schema, String label, JsonElement value, BuildBudget budget, int depth) {
+        if (depth > MAX_FORM_DEPTH) {
+            throw new IllegalArgumentException("Schema form nesting exceeds limit (" + MAX_FORM_DEPTH + ")");
+        }
+        budget.consume();
         EditorFormNode node = switch (typeOf(schema)) {
             case RECORD -> new RecordNode(schema, label, value);
             case LIST, SET -> new ListSetNode(schema, label, value);
@@ -63,8 +90,13 @@ public abstract class EditorFormNode {
             case HOLDER, HOLDER_SET -> new HolderNode(schema, label, value);
             default -> new ScalarNode(schema, label, value);
         };
-        node.init();
+        node.buildDepth = depth;
+        node.init(budget, depth + 1);
         return node;
+    }
+
+    int buildDepth() {
+        return buildDepth;
     }
 
     /** 根节点便捷构造。 */
@@ -146,6 +178,10 @@ public abstract class EditorFormNode {
     /** 从 schema + value 解析子结构（由工厂在构造完成后调用）。 */
     protected abstract void init();
 
+    void init(BuildBudget budget, int depth) {
+        init();
+    }
+
     /** 预估占用的总行高（用于滚动范围）。 */
     public abstract int height();
 
@@ -154,6 +190,10 @@ public abstract class EditorFormNode {
 
     /** 把 JSON 值加载回节点。 */
     public abstract void load(JsonElement json);
+
+    void load(JsonElement json, BuildBudget budget, int depth) {
+        load(json);
+    }
 
     /** 校验当前值是否满足约束；无约束时不变。 */
     protected void validateValue() {

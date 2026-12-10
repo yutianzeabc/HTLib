@@ -32,8 +32,13 @@ public final class OptionalNode extends EditorFormNode {
 
     @Override
     protected void init() {
+        init(new BuildBudget(MAX_FORM_NODES), buildDepth() + 1);
+    }
+
+    @Override
+    void init(BuildBudget budget, int depth) {
         if (present) {
-            inner();
+            inner(budget, depth);
         }
     }
 
@@ -54,8 +59,12 @@ public final class OptionalNode extends EditorFormNode {
     }
 
     public EditorFormNode inner() {
+        return inner(new BuildBudget(MAX_FORM_NODES), buildDepth() + 1);
+    }
+
+    private EditorFormNode inner(BuildBudget budget, int depth) {
         if (optionalInner == null && elementSchema() != null) {
-            optionalInner = EditorFormNode.create(elementSchema(), "", value);
+            optionalInner = EditorFormNode.create(elementSchema(), "", value, budget, depth);
         }
         return optionalInner;
     }
@@ -95,10 +104,15 @@ public final class OptionalNode extends EditorFormNode {
 
     @Override
     public void load(JsonElement json) {
+        load(json, new BuildBudget(MAX_FORM_NODES), buildDepth() + 1);
+    }
+
+    @Override
+    void load(JsonElement json, BuildBudget budget, int depth) {
         present = json != null && !json.isJsonNull();
         this.value = json == null || json.isJsonNull() ? defaultFor(schema) : json;
         optionalInner = null;
-        init();
+        init(budget, depth);
     }
 
     private static boolean isStructuralType(SchemaType type) {

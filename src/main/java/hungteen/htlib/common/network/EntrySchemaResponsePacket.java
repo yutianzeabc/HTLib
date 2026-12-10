@@ -57,8 +57,9 @@ public class EntrySchemaResponsePacket {
 
     public static void onMessage(EntrySchemaResponsePacket message, Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> {
-            EntrySchemaCache.update(message.registryName, message.schemaJson);
-            if (!message.error.isEmpty()) CodecScreen.onSchemaError(message.registryName, message.error);
+            if (EntrySchemaCache.acceptResponse(message.registryName, message.schemaJson) && !message.error.isEmpty()) {
+                CodecScreen.onSchemaError(message.registryName, message.error);
+            }
         }));
         ctx.get().setPacketHandled(true);
     }

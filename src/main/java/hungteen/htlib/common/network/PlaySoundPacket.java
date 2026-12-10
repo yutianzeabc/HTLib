@@ -4,6 +4,8 @@ import hungteen.htlib.HTLib;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 import net.minecraftforge.registries.ForgeRegistries;
 
@@ -23,7 +25,7 @@ public class PlaySoundPacket {
     }
 
     public PlaySoundPacket(FriendlyByteBuf buffer) {
-        this.type = buffer.readUtf();
+        this.type = buffer.readUtf(1024);
     }
 
     public void encode(FriendlyByteBuf buffer) {
@@ -32,12 +34,20 @@ public class PlaySoundPacket {
 
     public static class Handler {
         public static void onMessage(PlaySoundPacket message, Supplier<NetworkEvent.Context> ctx) {
-            ctx.get().enqueueWork(()->{
-                SoundEvent sound = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation(message.type));
-                if(sound != null && HTLib.PROXY.getPlayer() != null) {
+            if (!ctx.get().getDirection().getReceptionSide().isClient()) {
+                ctx.get().setPacketHandled(true);
+                return;
+            }
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> {
+                ResourceLocation soundLoc = ResourceLocation.tryParse(message.type);
+                if (soundLoc == null) {
+                    return;
+                }
+                SoundEvent sound = ForgeRegistries.SOUND_EVENTS.getValue(soundLoc);
+                if (sound != null && HTLib.PROXY.getPlayer() != null) {
                     HTLib.PROXY.getPlayer().playSound(sound, 1F, 1F);
                 }
-            });
+            }));
             ctx.get().setPacketHandled(true);
         }
     }

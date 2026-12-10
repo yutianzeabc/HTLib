@@ -84,7 +84,14 @@ public class SummonRaidItem extends HTItem {
     }
 
     public static Optional<RaidItemEntry> get(Level level, ItemStack stack) {
-        return RaidItemEntries.registry().getOptValue(level, getEntryKey(stack));
+        if (!stack.hasTag()) {
+            return Optional.empty();
+        }
+        ResourceLocation location = ResourceLocation.tryParse(stack.getTag().getString(ENTRY_KEY_TAG));
+        if (location == null || location.getPath().isEmpty()) {
+            return Optional.empty();
+        }
+        return RaidItemEntries.registry().getOptValue(level, RaidItemEntries.registry().createKey(location));
     }
 
     public static void setEntryKey(ItemStack stack, ResourceKey<RaidItemEntry> resourceKey) {
@@ -92,7 +99,8 @@ public class SummonRaidItem extends HTItem {
     }
 
     public static ResourceKey<RaidItemEntry> getEntryKey(ItemStack stack) {
-        return RaidItemEntries.registry().createKey(new ResourceLocation(stack.getOrCreateTag().getString(ENTRY_KEY_TAG)));
+        ResourceLocation location = stack.hasTag() ? ResourceLocation.tryParse(stack.getTag().getString(ENTRY_KEY_TAG)) : null;
+        return RaidItemEntries.registry().createKey(location != null ? location : new ResourceLocation(""));
     }
 
     @NotNull

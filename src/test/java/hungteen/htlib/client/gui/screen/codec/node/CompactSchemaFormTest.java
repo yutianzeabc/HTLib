@@ -109,6 +109,47 @@ class CompactSchemaFormTest {
         });
     }
 
+    @Test
+    void rejectsExponentialRecordDagBeforeExhaustingHeap() {
+        JsonObject defs = new JsonObject();
+        defs.add("n0", object("{\"type\":\"STRING\"}"));
+        for (int i = 1; i <= 25; i++) {
+            JsonObject node = object("{\"type\":\"RECORD\"}");
+            JsonArray fields = new JsonArray();
+            for (String fieldName : new String[] {"left", "right"}) {
+                JsonObject field = object("{\"name\":\"" + fieldName + "\"}");
+                JsonObject ref = new JsonObject();
+                ref.addProperty("$ref", "#/$defs/n" + (i - 1));
+                field.add("schema", ref);
+                fields.add(field);
+            }
+            node.add("fields", fields);
+            defs.add("n" + i, node);
+        }
+        JsonObject document = new JsonObject();
+        document.addProperty("$ref", "#/$defs/n25");
+        document.add("$defs", defs);
+        JsonObject expanded = SchemaReferences.expand(document);
+        assertTimeout(Duration.ofSeconds(2), () ->
+            assertThrows(IllegalArgumentException.class, () -> EditorFormNode.root(expanded)));
+    }
+
+    @Test
+    void rejectsExcessivelyDeepRecordChain() {
+        JsonObject schema = object("{\"type\":\"STRING\"}");
+        for (int i = 0; i <= EditorFormNode.MAX_FORM_DEPTH + 2; i++) {
+            JsonObject parent = object("{\"type\":\"RECORD\"}");
+            JsonArray fields = new JsonArray();
+            JsonObject field = object("{\"name\":\"next\"}");
+            field.add("schema", schema);
+            fields.add(field);
+            parent.add("fields", fields);
+            schema = parent;
+        }
+        JsonObject deep = schema;
+        assertThrows(IllegalArgumentException.class, () -> EditorFormNode.root(deep));
+    }
+
     private static JsonObject object(String json) {
         return JsonParser.parseString(json).getAsJsonObject();
     }
