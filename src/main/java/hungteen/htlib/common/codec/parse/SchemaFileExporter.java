@@ -21,7 +21,8 @@ public final class SchemaFileExporter {
             throw new IllegalArgumentException("Invalid registry path");
         }
         for (String part : registryPath.split("/", -1)) {
-            if (part.isEmpty() || part.equals(".") || part.equals("..")) {
+            if (part.isEmpty() || part.equals(".") || part.equals("..")
+                || part.endsWith(".") || DatapackFileStorage.isWindowsReservedName(part)) {
                 throw new IllegalArgumentException("Registry paths must not contain empty, '.' or '..' segments");
             }
         }
