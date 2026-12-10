@@ -30,13 +30,18 @@ public final class ListSetNode extends EditorFormNode {
 
     @Override
     protected void init() {
+        init(new BuildBudget(MAX_FORM_NODES), buildDepth() + 1);
+    }
+
+    @Override
+    void init(BuildBudget budget, int depth) {
         JsonObject el = elementSchema();
         if (el == null) {
             return;
         }
         if (value.isJsonArray()) {
             for (JsonElement e : value.getAsJsonArray()) {
-                listItems.add(EditorFormNode.create(el, "", e));
+                listItems.add(EditorFormNode.create(el, "", e, budget, depth));
             }
         }
     }
@@ -65,7 +70,7 @@ public final class ListSetNode extends EditorFormNode {
     }
 
     public void addItem() {
-        listItems.add(EditorFormNode.create(elementSchema(), "", JsonNull.INSTANCE));
+        listItems.add(EditorFormNode.create(elementSchema(), "", JsonNull.INSTANCE, new BuildBudget(MAX_FORM_NODES), buildDepth() + 1));
         validateValue();
     }
 
@@ -87,11 +92,16 @@ public final class ListSetNode extends EditorFormNode {
 
     @Override
     public void load(JsonElement json) {
+        load(json, new BuildBudget(MAX_FORM_NODES), buildDepth() + 1);
+    }
+
+    @Override
+    void load(JsonElement json, BuildBudget budget, int depth) {
         listItems.clear();
         JsonObject el = elementSchema();
         if (el != null && json != null && json.isJsonArray()) {
             for (JsonElement e : json.getAsJsonArray()) {
-                listItems.add(EditorFormNode.create(el, "", e));
+                listItems.add(EditorFormNode.create(el, "", e, budget, depth));
             }
         }
     }
