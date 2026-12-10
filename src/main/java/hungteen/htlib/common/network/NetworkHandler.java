@@ -31,11 +31,11 @@ public class NetworkHandler {
                 .serverAcceptedVersions(NetworkRegistry.acceptMissingOr(PROTOCOL_VERSION)).simpleChannel();
 
         CHANNEL.registerMessage(getId(), PlaySoundPacket.class, PlaySoundPacket::encode, PlaySoundPacket::new,
-            PlaySoundPacket.Handler::onMessage);
+            PlaySoundPacket.Handler::onMessage, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(getId(), DummyEntityPacket.class, DummyEntityPacket::encode, DummyEntityPacket::new,
-            DummyEntityPacket.Handler::onMessage);
+            DummyEntityPacket.Handler::onMessage, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(getId(), SyncDatapackPacket.class, SyncDatapackPacket::encode, SyncDatapackPacket::new,
-            SyncDatapackPacket.Handler::onMessage);
+            SyncDatapackPacket.Handler::onMessage, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(getId(), OpenCodecPacket.class, OpenCodecPacket::encode, OpenCodecPacket::new,
             OpenCodecPacket.Handler::onMessage, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(getId(), SaveDataPacket.class, SaveDataPacket::encode, SaveDataPacket::new,
