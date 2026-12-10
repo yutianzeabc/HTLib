@@ -31,9 +31,9 @@ public final class SchemaTooltip {
         SIZE
     }
 
-    private static final Pattern RANGE = Pattern.compile("^Range\\[min=(.*), max=(.*)]$");
-    private static final Pattern MIN = Pattern.compile("^Min\\[value=(.*)]$");
-    private static final Pattern MAX = Pattern.compile("^Max\\[value=(.*)]$");
+    private static final Pattern RANGE = Pattern.compile("^Range\\[min=([^,\\]]+), max=([^\\]]+)]$");
+    private static final Pattern MIN = Pattern.compile("^Min\\[value=([^\\]]+)]$");
+    private static final Pattern MAX = Pattern.compile("^Max\\[value=([^\\]]+)]$");
     private static final Pattern LENGTH = Pattern.compile("^Length\\[min=(\\d+), max=(\\d+)]$");
     private static final Pattern SIZE_PATTERN = Pattern.compile("^Size\\[min=(\\d+), max=(\\d+)]$");
     private static final Pattern PATTERN = Pattern.compile("^Pattern\\[regex=(.*)]$");
