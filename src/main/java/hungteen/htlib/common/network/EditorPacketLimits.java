@@ -13,6 +13,9 @@ public final class EditorPacketLimits {
     static final int MAX_SCHEMA_LENGTH = 900000;
     static final int MAX_SCHEMA_BYTES = 900000;
     static final int MAX_RESULT_LENGTH = 2048;
+    static final int MAX_REGISTRY_NAMES = 4096;
+    static final int MAX_REGISTRY_ENTRIES = 65536;
+    static final int INITIAL_COLLECTION_CAPACITY = 256;
 
     private EditorPacketLimits() {
     }

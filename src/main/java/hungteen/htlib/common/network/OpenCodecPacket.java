@@ -35,11 +35,14 @@ public class OpenCodecPacket {
 
     public OpenCodecPacket(FriendlyByteBuf buffer) {
         int size = buffer.readVarInt();
-        this.registryNames = new ArrayList<>(size);
+        if (size < 0 || size > EditorPacketLimits.MAX_REGISTRY_NAMES) {
+            throw new IllegalArgumentException("Registry name count exceeds limit: " + size);
+        }
+        this.registryNames = new ArrayList<>(Math.min(size, EditorPacketLimits.INITIAL_COLLECTION_CAPACITY));
         for (int i = 0; i < size; i++) {
             registryNames.add(buffer.readResourceLocation());
         }
-        this.preselect = buffer.readUtf();
+        this.preselect = buffer.readUtf(EditorPacketLimits.MAX_ID_LENGTH);
         this.mode = buffer.readBoolean() ? Mode.EDITOR : Mode.VIEWER;
     }
 
