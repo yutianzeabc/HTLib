@@ -58,7 +58,7 @@ public class RequestEntrySchemaPacket {
                 NetworkHandler.sendToClient(sender, reply);
             } catch (RuntimeException ex) {
                 HTLib.getLogger().warn("Could not generate editor schema for {}", message.registryName, ex);
-                NetworkHandler.sendToClient(sender, EntrySchemaResponsePacket.failure(message.registryName, ex.getMessage()));
+                NetworkHandler.sendToClient(sender, EntrySchemaResponsePacket.failure(message.registryName, "生成 Schema 失败，请查看服务端日志"));
             }
         });
         ctx.get().setPacketHandled(true);
