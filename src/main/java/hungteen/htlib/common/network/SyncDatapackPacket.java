@@ -54,6 +54,10 @@ public class SyncDatapackPacket {
                     return;
                 }
                 HTRegistryManager.get(registryName).ifPresent(registry -> {
+                    if (!registry.customSync()) {
+                        HTLib.getLogger().warn("Ignoring SyncDatapackPacket for non-customSync registry {}", registryName);
+                        return;
+                    }
                     registry.getSyncCodec().flatMap(codec -> CodecHelper.parse(codec, message.data)
                             .resultOrPartial(msg -> HTLib.getLogger().warn("HTLib sync datapack : " + msg))).ifPresent(value -> {
                         registry.syncRegister(message.location, value);

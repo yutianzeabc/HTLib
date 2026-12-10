@@ -3,8 +3,8 @@ package hungteen.htlib.common.registry;
 import com.google.common.collect.BiMap;
 import com.google.common.collect.HashBiMap;
 import com.google.common.collect.Lists;
+import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
-import hungteen.htlib.HTLib;
 import hungteen.htlib.api.interfaces.IHTCodecRegistry;
 import hungteen.htlib.common.network.NetworkHandler;
 import hungteen.htlib.common.network.SyncDatapackPacket;
@@ -16,6 +16,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.DataPackRegistryEvent;
+import org.slf4j.Logger;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -59,6 +60,9 @@ import java.util.function.Supplier;
  */
 public class HTCodecRegistry<V> extends HTRegistry<V> implements IHTCodecRegistry<V> {
 
+    private static final Logger LOGGER = LogUtils.getLogger();
+    static final int MAX_SYNC_ENTRIES = 16384;
+
     private final BiMap<ResourceKey<V>, V> syncMap = HashBiMap.create();
     private List<ResourceLocation> cacheIds = Lists.newArrayList();
     private final Class<V> registryClass;
@@ -94,7 +98,7 @@ public class HTCodecRegistry<V> extends HTRegistry<V> implements IHTCodecRegistr
         if (this.customSync()) {
             this.getKeys(player.level()).forEach(key -> {
                 this.getOptValue(player.level(), key).flatMap(value -> CodecHelper.encodeNbt(this.syncSup.get(), value)
-                    .resultOrPartial(msg -> HTLib.getLogger().warn("HTCodecRegistry : " + msg))).ifPresent(tag -> {
+                    .resultOrPartial(msg -> LOGGER.warn("HTCodecRegistry : " + msg))).ifPresent(tag -> {
                     if (tag instanceof CompoundTag nbt) {
                         NetworkHandler.sendToClient(player,
                             new SyncDatapackPacket(this.getRegistryName(), key.location(), nbt));
@@ -108,16 +112,35 @@ public class HTCodecRegistry<V> extends HTRegistry<V> implements IHTCodecRegistr
     }
 
     public void syncRegister(ResourceLocation name, Object value) {
-        final ResourceKey<V> key = ResourceKey.create(this.getRegistryKey(), name);
-        if (this.customSync() && this.getRegistryClass().isPresent()) {
-            if (syncMap.containsKey(key)) {
-                HTLib.getLogger().warn("HTCodecRegistry {} already registered {}", this.getRegistryName(), name);
-            } else if (!this.getRegistryClass().get().isInstance(value)) {
-                HTLib.getLogger()
-                    .warn("HTCodecRegistry {} can not cast {} to correct entityType", this.getRegistryName(), name);
-            }
-            syncMap.put(key, this.getRegistryClass().get().cast(value));
+        if (name == null || value == null) {
+            LOGGER.warn("HTCodecRegistry {} ignored null sync entry {}", this.getRegistryName(), name);
+            return;
         }
+        if (!this.customSync() || this.getRegistryClass().isEmpty()) {
+            return;
+        }
+        final Class<V> clazz = this.getRegistryClass().get();
+        if (!clazz.isInstance(value)) {
+            LOGGER.warn("HTCodecRegistry {} can not cast {} to correct entityType", this.getRegistryName(), name);
+            return;
+        }
+        final ResourceKey<V> key = ResourceKey.create(this.getRegistryKey(), name);
+        if (!syncMap.containsKey(key) && syncMap.size() >= MAX_SYNC_ENTRIES) {
+            LOGGER.warn("HTCodecRegistry {} exceeded max sync entries ({}), ignoring {}",
+                this.getRegistryName(), MAX_SYNC_ENTRIES, name);
+            return;
+        }
+        final V casted = clazz.cast(value);
+        final ResourceKey<V> existingKey = syncMap.inverse().get(casted);
+        if (existingKey != null && !existingKey.equals(key)) {
+            LOGGER.warn("HTCodecRegistry {} rejected duplicate sync value for {} (already bound to {})",
+                this.getRegistryName(), name, existingKey.location());
+            return;
+        }
+        if (syncMap.containsKey(key)) {
+            LOGGER.warn("HTCodecRegistry {} already registered {}", this.getRegistryName(), name);
+        }
+        syncMap.put(key, casted);
     }
 
     /**
